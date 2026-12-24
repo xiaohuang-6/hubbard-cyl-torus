@@ -170,6 +170,47 @@
       "raw_sha256": "7a263e8a78078258114c6f60ec798ba48dbc45cb5da806371cb982821757fc1e",
       "gz_bytes": 675,
       "gz_sha256": "d2976fabc31ae1c045b01d8f33f8a1a059a39a2739f5cc6944774f6532594f04"
+    },
+    {
+      "name": "solve_bcs_bp.cpp.gz",
+      "source_name": "solve_bcs_bp.cpp",
+      "gz_bytes": 13543,
+      "gz_sha256": "d87bef15e44ff5203fffabc693f1826dd82b129ef5152c6220e901f2d1d0149b",
+      "raw_bytes": 61856,
+      "raw_sha256": "be30f1191d1ac2624149a38c1a3d3b694168d2a3e0f668799cc1819c1f00d6cf"
+    },
+    {
+      "name": "res_16x8_tor_bcs_bp40.json.gz",
+      "source_name": "res_16x8_tor_bcs_bp40.json",
+      "gz_bytes": 1044,
+      "gz_sha256": "627bc981547ac9c79b5b87a0e4b0cd0d923ce6332ded8e4e7fa4b25b15617746",
+      "raw_bytes": 2274,
+      "raw_sha256": "f47615dd06ec8faeeb228556d3147ff7b8ad2731860bc9383f279e85354019d7"
+    },
+    {
+      "name": "res_16x8_cyl_bcs_bp40.json.gz",
+      "source_name": "res_16x8_cyl_bcs_bp40.json",
+      "gz_bytes": 1055,
+      "gz_sha256": "857922015a19a44dd296b74173c64397b54beda3d77fe8bb7fe9b51aa0b74d62",
+      "raw_bytes": 2281,
+      "raw_sha256": "0a692a3b88f7eec9d2564f77a183b5184506622fdf96e33d240e02bce522f4e9"
+    },
+    {
+      "name": "res_16x8_tor_uhf_bp40.json.gz",
+      "source_name": "res_16x8_tor_uhf_bp40.json",
+      "gz_bytes": 1076,
+      "gz_sha256": "db0521a2b9ded040bc54673c4b6d1b5bf0a259c5dfca0a0bb369206aec894c28",
+      "raw_bytes": 2262,
+      "raw_sha256": "3daf0bb978865b3841d6df843aebd42826a4b68079232634ced5ebfb5b580828"
+    },
+    {
+      "name": "res_16x8_cyl_uhf_bp40.json.gz",
+      "source_name": "res_16x8_cyl_uhf_bp40.json",
+      "gz_bytes": 1068,
+      "gz_sha256": "8439f7b884c05a9f844cf537368593e3c153c950ff48e42093367aeee47958cf",
+      "raw_bytes": 2253,
+      "raw_sha256": "5ead60395e4be38e35a94e8e1dfb3aff1f83f9f9a23978154d738bbc6917446f"
     }
-  ]
+  ],
+  "notes": "Original 21 archived artifacts are untouched; 5 revision-2 artifacts add exact QR-stabilized Bogoliubov-W BCS back-propagation (n_bp=40), fixed non-overlapping BP windows, and exact block-level D_long_mix_err / D_long_bp_err for the matched 16x8 quartet."
 }

@@ -3,7 +3,7 @@
   "problem_id": "PC-005486",
   "title": "Matched cylinder and torus comparison of d-wave pairing in the hole-doped square-lattice Hubbard model",
   "status": "partially_resolved",
-  "contribution_type": "matched_cp_afqmc_bc_trial_audit_and_exact_kernel_verification",
+  "contribution_type": "matched_cp_afqmc_bc_trial_audit_bogoliubov_qr_bcs_bp_and_exact_error_bars",
   "arithmetic": "pure_python_stdlib_zero_external_dependencies",
   "model": {
     "U_over_t": 8.0,
@@ -12,7 +12,8 @@
     "dtau": 0.05,
     "n_walkers": 512,
     "delta_d_bcs": 0.15,
-    "bcs_onsite_reg": 0.0015
+    "bcs_onsite_reg": 0.0015,
+    "n_bp": 40
   },
   "exact_checks": {
     "hs_identity_max_err": 0.0,
@@ -23,40 +24,119 @@
       "Gdn": 3.33e-16,
       "docc": 1.11e-16,
       "pair_4pt": 2.22e-16
+    },
+    "bcs_bp_bogoliubov_qr_max_err": {
+      "F_tilde": 2.22e-16,
+      "Gup": 1.11e-16,
+      "Gdn": 1.11e-16,
+      "A_anom": 1.18e-16,
+      "B_anom": 3.33e-16
+    },
+    "bcs_bp_mpmath_50digit_4x4_nbp40_max_err": {
+      "Gup": 2.76e-13,
+      "Gdn": 2.17e-13,
+      "docc": 7.26e-14,
+      "A_times_B": 6.33e-14
     }
   },
-  "matched_16x8_comparison": {
-    "uhf_dE_cyl_minus_tor": 0.018939,
-    "uhf_dE_err": 5.99e-05,
-    "uhf_D_long_mix_torus": 6.512e-06,
-    "uhf_D_long_mix_cylinder": 8.081e-06,
-    "bcs_dE_cyl_minus_tor": 0.01506,
-    "bcs_dE_err": 2.59e-05,
-    "bcs_D_long_mix_torus": 0.155312,
-    "bcs_D_long_mix_cylinder": 0.146631
+  "matched_16x8_bp40_quartet": {
+    "tor_bcs": {
+      "steps_done": 8442,
+      "n_bp_blocks": 41,
+      "n_bp_walker_meas": 100053,
+      "bp_skipped": 0,
+      "bp_tr_err_max": 2.25358e-08,
+      "energy_per_site": -0.749074,
+      "energy_err": 0.000188815,
+      "energy_bp_per_site": -0.769115,
+      "energy_bp_err": 0.00251984,
+      "double_occupancy": 0.0969887,
+      "double_occupancy_bp": 0.0366036,
+      "double_occupancy_bp_err": 0.000256604,
+      "D_long_mix": 0.155518,
+      "D_long_mix_err": 0.000235436,
+      "D_long_bp": 0.00126051,
+      "D_long_bp_err": 0.000850791,
+      "kill_fraction": 0.0317948
+    },
+    "cyl_bcs": {
+      "steps_done": 8816,
+      "n_bp_blocks": 43,
+      "n_bp_walker_meas": 105017,
+      "bp_skipped": 0,
+      "bp_tr_err_max": 7.22937e-08,
+      "energy_per_site": -0.734319,
+      "energy_err": 0.000203025,
+      "energy_bp_per_site": -0.755217,
+      "energy_bp_err": 0.00276245,
+      "double_occupancy": 0.0964904,
+      "double_occupancy_bp": 0.0368688,
+      "double_occupancy_bp_err": 0.000232205,
+      "D_long_mix": 0.146019,
+      "D_long_mix_err": 0.000784492,
+      "D_long_bp": 0.000146254,
+      "D_long_bp_err": 0.000382654,
+      "kill_fraction": 0.0281382
+    },
+    "tor_uhf": {
+      "steps_done": 1632,
+      "n_bp_blocks": 7,
+      "n_bp_walker_meas": 15821,
+      "bp_skipped": 0,
+      "bp_tr_err_max": 3.41061e-13,
+      "energy_per_site": -0.722872,
+      "energy_err": 0.00233659,
+      "energy_bp_per_site": -0.740264,
+      "energy_bp_err": 0.0153739,
+      "double_occupancy": 0.0444767,
+      "double_occupancy_bp": 0.0363353,
+      "double_occupancy_bp_err": 0.000740859,
+      "D_long_mix": -2.06153e-06,
+      "D_long_mix_err": 1.26448e-05,
+      "D_long_bp": -0.000143352,
+      "D_long_bp_err": 7.51414e-05,
+      "kill_fraction": 0.00317021
+    },
+    "cyl_uhf": {
+      "steps_done": 1030,
+      "n_bp_blocks": 4,
+      "n_bp_walker_meas": 8161,
+      "bp_skipped": 0,
+      "bp_tr_err_max": 3.62377e-13,
+      "energy_per_site": -0.706486,
+      "energy_err": 0.00420965,
+      "energy_bp_per_site": -0.730376,
+      "energy_bp_err": 0.0122336,
+      "double_occupancy": 0.044548,
+      "double_occupancy_bp": 0.0374403,
+      "double_occupancy_bp_err": 0.000569026,
+      "D_long_mix": 1.45552e-05,
+      "D_long_mix_err": 2.18382e-05,
+      "D_long_bp": 5.13835e-05,
+      "D_long_bp_err": 0.000199792,
+      "kill_fraction": 0.00328185
+    },
+    "bcs_bc_shift_D_long_bp_cyl_minus_tor": -0.001114,
+    "bcs_bc_shift_D_long_bp_err": 0.000933,
+    "docc_bp_range_all_four": [0.0363353, 0.0374403]
   },
-  "results_audit": {
-    "manifest_files_verified": 21,
-    "production_runs_audited": 16,
+  "archived_results_audit": {
+    "manifest_files_verified": 26,
+    "archived_artifacts_untouched": 21,
+    "rev2_bp_artifacts": 5,
+    "archived_production_runs_audited": 16,
     "geometries": 8,
-    "uhf_docc_range": [0.0439, 0.0456],
-    "bcs_docc_range": [0.0965, 0.1007],
-    "uhf_kill_pct_range": [0.175, 0.57],
-    "bcs_kill_pct_range": [0.837, 7.26],
-    "trial_dE_bcs_minus_uhf_range": [-0.036459, -0.019163],
-    "ar1_torus_uhf_D_long_mix": [0.005764, -0.0008325, -2.212e-05],
-    "ar1_torus_bcs_D_long_mix": [0.165942, 0.156591, 0.153972],
-    "ar4_cylinder_uhf_D_long_mix": [-5.553e-05, 1.587e-05, -4.638e-07],
-    "ar4_cylinder_bcs_D_long_mix": [0.088847, 0.130779, 0.148136],
-    "bcs_bp_disabled": true,
+    "cauchy_schwarz_bounds_computed_for_all_16": true,
+    "archived_stale_bp_start_bug_documented": true,
+    "archived_bcs_bp_disabled": true,
     "thermodynamic_limit_sc_claimed": false
   },
   "verification": {
     "command": "PYTHONDONTWRITEBYTECODE=1 bash verify.sh",
-    "check_output_sha256": "a4235f21b6081aff29106ebece9cc1ab954abcf33a0ba69c3928afcd273bd39c",
+    "check_output_sha256": "a40995dbeb8656cdfef5fa5eeae8251ab030b851343f6786a8fb831d3ba7e222",
     "byte_identical_two_runs": true,
-    "tamper_tests_rejected": 12,
-    "tamper_tests_total": 12
+    "tamper_tests_rejected": 16,
+    "tamper_tests_total": 16
   },
   "literature_references": [
     "https://doi.org/10.1103/PhysRevB.55.7464",

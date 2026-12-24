@@ -2,21 +2,23 @@
 
 Partial, machine-verified computational and analytical contribution to Physics Commons problem **`PC-005486`** (*Matched cylinder and torus comparison of d-wave pairing in the hole-doped square-lattice Hubbard model*).
 
-## Summary of Verified Results
+## Summary of Verified Results (Revision 2)
 
-1. **Exact solver-kernel verification:**
-   - Discrete spin-channel Hirsch Hubbard–Stratonovich identity verified across all four occupation states at $U=8.0, \Delta\tau=0.05$ (`max_err = 0.000e+00`).
-   - Exact noninteracting $4\times 4$ torus closed-shell energy check at $t=1, t'=-0.25, N_\uparrow=N_\downarrow=6$ yields $E/N_s = -1.500000$.
-   - Exact $N_s=4, N_\uparrow=N_\downarrow=2$ Fock-space verification of the number-projected BCS geminal mixed Green's functions and anomalous Wick contractions ($+A_{ik}B_{jl}$ sign) matching `solve.cpp` to $\le 3.33\times 10^{-16}$.
-2. **Matched `16×8` boundary-condition comparison (`AR = 2.0`, $N_s = 128$, $U/t = 8, t'/t = -0.25, \delta = 1/8$):**
-   - **UHF:** opening the $x$-boundary raises $E/N_s$ by $+0.018939 \pm 5.99\times 10^{-5}$; $D_{\mathrm{long}}^{\mathrm{mix}}$ remains vanishing under both BCs (`+6.512e-6` torus vs `+8.081e-6` cylinder).
-   - **BCS:** opening the $x$-boundary raises $E/N_s$ by $+0.015060 \pm 2.59\times 10^{-5}$; $D_{\mathrm{long}}^{\mathrm{mix}}$ shifts by only $-5.6\%$ (`0.155312` torus vs `0.146631` cylinder).
-3. **Trial-state bias dominates over boundary conditions across all 8 geometries (16 production runs):**
-   - Switching UHF → projected $d$-wave BCS ($\Delta_d = 0.15$) jumps $D_{\mathrm{long}}^{\mathrm{mix}}$ from $\approx 0$ to `0.088847–0.165942`, inflates double occupancy by $>2\times$ (`[0.0439, 0.0456]` → `[0.0965, 0.1007]`), increases walker kill fraction (`[0.175%, 0.570%]` → `[0.837%, 7.260%]`), and shifts mixed energy downward by `[-0.036459, -0.019163]`.
-   - Back-propagation is disabled for BCS (`n_bp = 0`, `D_bp = 0`), and CP-AFQMC mixed energies are not strict variational upper bounds; **no thermodynamic-limit claim of presence or absence of $d$-wave superconductivity is made**.
-4. **Fixed-aspect-ratio finite-size sequences:**
-   - `AR = 1` torus (`8×8, 12×12, 16×16`): UHF $D_{\mathrm{long}}^{\mathrm{mix}}$ = `+5.764e-3, -8.325e-4, -2.212e-5`; BCS = `0.165942, 0.156591, 0.153972`.
-   - `AR = 4` cylinder (`16×4, 24×6, 32×8`): UHF $D_{\mathrm{long}}^{\mathrm{mix}}$ = `-5.553e-5, +1.587e-5, -4.638e-7`; BCS = `0.088847, 0.130779, 0.148136`.
+1. **Exact solver-kernel verification (pure stdlib, zero external deps):**
+   - Hirsch spin-channel HS identity (`max_err = 0.000e+00` at $U=8, \Delta\tau=0.05$).
+   - Noninteracting $4\times 4$ torus closed-shell energy ($E/N_s = -1.500000$).
+   - Projected BCS geminal mixed Green's functions and anomalous Wick contractions (`+A_ik B_jl`, $\le 3.33\times 10^{-16}$ vs. exact $N_s=4, N_p=2$ Fock space).
+   - **New:** Non-symmetric QR-stabilized Bogoliubov particle-hole back-propagation (`W`-block formulas, $\le 3.33\times 10^{-16}$ in `verify.py` and $\le 2.76\times 10^{-13}$ vs. 50-digit `mpmath` at $n_{\mathrm{bp}} = 40$).
+2. **New matched `16×8` back-propagated (`n_bp = 40`) quartet with exact block-level error bars (`res_16x8_*_bp40.json.gz`):**
+   - **`16×8` torus BCS:** `D_long_mix = +0.155518 ± 2.35e-4` → **`D_long_bp = +0.001261 ± 8.51e-4`** (**123× collapse**, `1.48σ` from 0); `docc_bp = 0.03660 ± 2.57e-4`.
+   - **`16×8` cylinder BCS:** `D_long_mix = +0.146019 ± 7.84e-4` → **`D_long_bp = +0.000146 ± 3.83e-4`** (**998× collapse**, `0.38σ` from 0); `docc_bp = 0.03687 ± 2.32e-4`.
+   - **`16×8` torus UHF:** `D_long_bp = -0.000143 ± 7.51e-5` (`1.91σ` from 0); `docc_bp = 0.03634 ± 7.41e-4`.
+   - **`16×8` cylinder UHF:** `D_long_bp = +0.000051 ± 2.00e-4` (`0.26σ` from 0); `docc_bp = 0.03744 ± 5.69e-4`.
+   - All four runs converge to the same Mott double occupancy `[0.03634, 0.03744]`, `bp_skip = 0`, `bp_tr_err_max ≤ 7.23e-8`, and the BCS boundary-condition shift vanishes in the pure estimator (`ΔD_long_bp = -0.001114 ± 0.000933`, `1.19σ` from 0).
+3. **Complete uncertainty coverage & forensic audit on all 16 archived runs (`results_0..15.json.gz`):**
+   - Assumption-free Cauchy–Schwarz upper bounds $\sigma_{\mathrm{CS}}(D_{\mathrm{long}})$ (and $\sigma_{\mathrm{indep}}$) reported for every archived run; verified $\sigma_{\mathrm{exact}} \le \sigma_{\mathrm{CS}}$ on all 8 estimators of the new quartet.
+   - Documented both the missing BCS BP (`solve.cpp` line 915) and the stale `bp_up_start` bug in archived UHF runs (lines 1123–1126, explaining `D_bp[0] = 3.24 ± 2.02` in `results_6.json.gz` and `38×–88×` wider error bars).
+   - **No thermodynamic-limit claim of presence or absence of $d$-wave superconductivity is made.**
 
 ## Reproduction
 
@@ -26,15 +28,14 @@ Pure Python 3 standard library only (zero external packages required):
 PYTHONDONTWRITEBYTECODE=1 bash verify.sh
 ```
 
-Verified byte-identical across two consecutive runs with **12/12 fail-closed tamper tests** rejected.
-- `check_output.txt` SHA-256: `a4235f21b6081aff29106ebece9cc1ab954abcf33a0ba69c3928afcd273bd39c`
+Verifies **26/26** manifest artifacts (21 untouched archived + 5 rev-2 BP files), exact kernel checks, Cauchy–Schwarz bounds, matched `16×8` `n_bp = 40` quartet, and **16/16 fail-closed tamper tests**.
 
 ## Repository Contents
 
-- `proof.md` — full analytical derivations, BCS Wick verification, complete 16-run table, matched comparison, bias audit, and verified references
-- `verify.py` / `verify.sh` — self-contained pure-stdlib verifier + 12/12 fail-closed tamper tests
+- `proof.md` — derivations, QR-stabilized Bogoliubov-W BP proof, matched `16×8` `n_bp=40` quartet, archived 16-run table with Cauchy–Schwarz bounds, forensic bug audit, references
+- `verify.py` / `verify.sh` — self-contained pure-stdlib verifier + 16/16 fail-closed tamper tests
 - `check_output.txt` — exact stdout of `PYTHONDONTWRITEBYTECODE=1 bash verify.sh`
-- `candidate.json` — machine-readable summary of verified results and diagnostics
-- `log.md` — concise verification log
-- `data/` — deterministically compressed (`gzip -9 -n`) source artifacts (21 files) and `data/manifest.json`
-- `trace/events.jsonl` — sanitized derivation/verification trace
+- `candidate.json` — machine-readable summary
+- `log.md` — revision and verification log
+- `data/` — 21 untouched archived `.gz` artifacts, 5 rev-2 BP `.gz` artifacts, and `data/manifest.json`
+- `trace/events.jsonl` — sanitized trace

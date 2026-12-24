@@ -1,20 +1,34 @@
-PC-005486 VERIFICATION REPORT
-================================================================
-manifest_files_verified: 21/21 (all SHA-256 and byte sizes match)
-hs_identity_max_err:     0.000e+00 (U=8.0, dtau=0.05)
-4x4_closed_shell_E/Ns:   -1.500000 (t=1, t'=-0.25, Nup=Ndn=6, exact=-1.5)
-bcs_wick_fock_max_err:   gu=1.67e-16 gd=3.33e-16 docc=1.11e-16 pair=2.22e-16
-production_runs_audited: 16/16 across 8 geometries (0 errors)
-matched_16x8_uhf:        dE/N=+0.018939+/-5.99e-05 (cyl-tor), D_long_mix tor=+6.512e-06 cyl=+8.081e-06
-matched_16x8_bcs:        dE/N=+0.015060+/-2.59e-05 (cyl-tor), D_long_mix tor=+0.155312 cyl=+0.146631
-uhf_docc_range:          [0.0439, 0.0456]
-bcs_docc_range:          [0.0965, 0.1007]
-uhf_kill_range:          [0.175%, 0.570%]
-bcs_kill_range:          [0.837%, 7.260%]
-trial_dE_range_bcs-uhf:  [-0.036459, -0.019163]
-ar1_torus_uhf_D_long:    +5.764e-03, -8.325e-04, -2.212e-05
-ar1_torus_bcs_D_long:    +0.165942, +0.156591, +0.153972
-ar4_cyl_uhf_D_long:      -5.553e-05, +1.587e-05, -4.638e-07
-ar4_cyl_bcs_D_long:      +0.088847, +0.130779, +0.148136
-tamper_tests_rejected:   12/12
+PC-005486 VERIFICATION REPORT (rev 2)
+====================================================================
+manifest_files_verified:   26/26 (21 archived + 5 rev-2 BP)
+hs_identity_max_err:       0.000e+00 (U=8.0, dtau=0.05)
+4x4_closed_shell_E/Ns:     -1.500000 (t=1, t'=-0.25, Nup=Ndn=6, exact=-1.5)
+bcs_wick_fock_max_err:     gu=1.67e-16 gd=3.33e-16 docc=1.11e-16 pair=2.22e-16
+bcs_bp_bogoliubov_qr_err:  F=2.22e-16 gu=1.11e-16 gd=1.11e-16 A=1.18e-16 B=3.33e-16
+archived_runs_audited:     16/16 across 8 geometries (all CS bounds computed)
+archived_D_long_mix_cs_bounds:
+   8x8 tor uhf: D_long_mix=+0.005764 (CS<=1.03e-05, indep=6.90e-06) D_long_bp=+6.020e-03 (CS<=8.38e-03)
+   8x8 tor bcs: D_long_mix=+0.165942 (CS<=1.93e-05, indep=1.12e-05) D_long_bp=+0.000e+00 (CS<=0.00e+00)
+  12x12 tor uhf: D_long_mix=-0.000832 (CS<=5.22e-05, indep=2.67e-05) D_long_bp=-9.367e-03 (CS<=1.03e-02)
+  12x12 tor bcs: D_long_mix=+0.156591 (CS<=3.95e-05, indep=1.98e-05) D_long_bp=+0.000e+00 (CS<=0.00e+00)
+  16x4 cyl uhf: D_long_mix=-0.000056 (CS<=8.29e-06, indep=4.74e-06) D_long_bp=-5.562e-03 (CS<=9.36e-03)
+  16x4 cyl bcs: D_long_mix=+0.088847 (CS<=1.64e-05, indep=7.33e-06) D_long_bp=+0.000e+00 (CS<=0.00e+00)
+  16x8 cyl uhf: D_long_mix=+0.000008 (CS<=1.72e-05, indep=8.76e-06) D_long_bp=-1.593e-02 (CS<=1.76e-02)
+  16x8 cyl bcs: D_long_mix=+0.146631 (CS<=6.27e-05, indep=2.83e-05) D_long_bp=+0.000e+00 (CS<=0.00e+00)
+  16x8 tor uhf: D_long_mix=+0.000007 (CS<=3.59e-06, indep=1.64e-06) D_long_bp=+1.013e-03 (CS<=2.82e-03)
+  16x8 tor bcs: D_long_mix=+0.155312 (CS<=3.72e-05, indep=1.67e-05) D_long_bp=+0.000e+00 (CS<=0.00e+00)
+  16x16 tor uhf: D_long_mix=-0.000022 (CS<=3.06e-05, indep=2.19e-05) D_long_bp=-5.744e-05 (CS<=7.17e-04)
+  16x16 tor bcs: D_long_mix=+0.153972 (CS<=7.47e-05, indep=3.34e-05) D_long_bp=+0.000e+00 (CS<=0.00e+00)
+  24x6 cyl uhf: D_long_mix=+0.000016 (CS<=1.62e-05, indep=1.20e-05) D_long_bp=-1.067e-04 (CS<=2.59e-04)
+  24x6 cyl bcs: D_long_mix=+0.130779 (CS<=9.30e-05, indep=3.56e-05) D_long_bp=+0.000e+00 (CS<=0.00e+00)
+  32x8 cyl uhf: D_long_mix=-0.000000 (CS<=2.12e-06, indep=1.08e-06) D_long_bp=-2.439e-06 (CS<=1.66e-05)
+  32x8 cyl bcs: D_long_mix=+0.148136 (CS<=2.13e-04, indep=7.20e-05) D_long_bp=+0.000e+00 (CS<=0.00e+00)
+matched_16x8_bp40_quartet (exact block-level errors, bp_skip=0):
+  tor_bcs: E_bp/N=-0.769115+/-2.52e-03 docc_mix=0.09699 docc_bp=0.03660+/-2.57e-04 D_long_mix=+0.155518+/-2.35e-04 D_long_bp=+0.001261+/-8.51e-04 tr_err=2.25e-08 wmeas=100053
+  cyl_bcs: E_bp/N=-0.755217+/-2.76e-03 docc_mix=0.09649 docc_bp=0.03687+/-2.32e-04 D_long_mix=+0.146019+/-7.84e-04 D_long_bp=+0.000146+/-3.83e-04 tr_err=7.23e-08 wmeas=105017
+  tor_uhf: E_bp/N=-0.740264+/-1.54e-02 docc_mix=0.04448 docc_bp=0.03634+/-7.41e-04 D_long_mix=-0.000002+/-1.26e-05 D_long_bp=-0.000143+/-7.51e-05 tr_err=3.41e-13 wmeas=15821
+  cyl_uhf: E_bp/N=-0.730376+/-1.22e-02 docc_mix=0.04455 docc_bp=0.03744+/-5.69e-04 D_long_mix=+0.000015+/-2.18e-05 D_long_bp=+0.000051+/-2.00e-04 tr_err=3.62e-13 wmeas=8161
+docc_bp_quartet_range:     [0.03634, 0.03744]
+bcs_16x8_bc_shift_bp:      -0.001114+/-9.33e-04 (cyl - tor)
+tamper_tests_rejected:     16/16
 STATUS: PASS

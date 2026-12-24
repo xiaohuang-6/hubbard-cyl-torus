@@ -1,22 +1,27 @@
 #!/usr/bin/env python3
-"""Pure-stdlib, fail-closed verifier for PC-005486.
+"""Pure-stdlib, fail-closed verifier for PC-005486 (revision 2).
 
 Verifies:
-1. SHA-256 digests and sizes of all 21 gzipped source artifacts in data/manifest.json.
+1. SHA-256 digests and sizes of all 26 gzipped artifacts in data/manifest.json
+   (21 untouched archived artifacts + 5 rev-2 back-propagated 16x8 artifacts).
 2. Exact spin-channel Hirsch Hubbard-Stratonovich identity at U=8, dtau=0.05.
 3. Exact 4x4 noninteracting torus closed-shell energy (t=1, t'=-0.25, Nup=Ndn=6 => E/Ns=-1.5).
 4. Exact small-cluster (Ns=4, Np=2) Fock-space check of the projected BCS geminal
    mixed Green's functions and anomalous Wick contractions (+A*B sign).
-5. Full audit of all 16 production CP-AFQMC runs (results_0..15.json.gz) and
-   3 smoke checks (smoke_rhf, smoke_uhf, smoke_bcs):
-   - filling conservation, geometry/aspect ratio, parameter consistency,
+5. Exact small-cluster (Ns=4, Np=2) Fock-space check of non-symmetric QR-stabilized
+   Bogoliubov particle-hole back-propagation (U<-B_dn^-1 U, V<-B_up^T V, W-block formulas).
+6. Full audit of all 16 archived CP-AFQMC runs (results_0..15.json.gz) including
+   assumption-free Cauchy-Schwarz upper bounds sigma_CS(D_long) for every D_long value,
+   and source check documenting the stale bp_up_start bug in archived solve.cpp.gz.
+7. Full audit of the 4 new matched 16x8 n_bp=40 runs (torus/cylinder x BCS/UHF) with
+   exact block-level D_long_mix_err and D_long_bp_err:
    - exact recomputation of D_long_mix and D_long_bp,
-   - disabled BCS back-propagation check (n_bp=0, D_bp=0),
-   - matched 16x8 boundary-condition comparison (torus vs cylinder),
-   - trial-state bias dominance across all 8 geometries,
-   - fixed-aspect-ratio finite-size sequences (AR=1 torus, AR=4 cylinder),
-   - mixed-estimator / constraint-bias diagnostics (docc ratio, kill fraction, stripe amplitude).
-6. 12/12 fail-closed tamper tests (executed against in-memory/temp copies).
+   - sigma_exact <= sigma_CS verified on all 8 estimators,
+   - zero skipped BP walkers and bp_tr_err_max < 1e-6,
+   - >100x collapse of BCS D_long_bp vs D_long_mix (consistent with zero within 2 sigma),
+   - convergence of docc_bp across all 4 runs to [0.036, 0.038],
+   - vanishing BCS BC shift in D_long_bp.
+8. 16/16 fail-closed tamper tests.
 """
 
 import copy
@@ -34,9 +39,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(HERE, "data")
 
 
-# ---------------------------------------------------------------------------
-# Pure-stdlib linear algebra helpers (for Ns=4 exact Fock-space check)
-# ---------------------------------------------------------------------------
 def matmul(A: List[List[float]], B: List[List[float]]) -> List[List[float]]:
     m, k, n = len(A), len(B), len(B[0])
     out = [[0.0] * n for _ in range(m)]
@@ -96,9 +98,23 @@ def inv(A: List[List[float]]) -> List[List[float]]:
     return [row[n:] for row in aug]
 
 
-# ---------------------------------------------------------------------------
-# Verification checks
-# ---------------------------------------------------------------------------
+def mgs_qr_q(A: List[List[float]]) -> List[List[float]]:
+    m, n = len(A), len(A[0])
+    Q = [row[:] for row in A]
+    for j in range(n):
+        for _ in range(2):
+            for k in range(j):
+                dot = sum(Q[i][k] * Q[i][j] for i in range(m))
+                for i in range(m):
+                    Q[i][j] -= dot * Q[i][k]
+        norm = math.sqrt(sum(Q[i][j] * Q[i][j] for i in range(m)))
+        if norm < 1e-14:
+            raise ValueError("rank-deficient QR")
+        for i in range(m):
+            Q[i][j] /= norm
+    return Q
+
+
 def check_manifest(data_dir: str) -> Dict[str, bytes]:
     mp = os.path.join(data_dir, "manifest.json")
     if not os.path.isfile(mp):
@@ -123,6 +139,8 @@ def check_manifest(data_dir: str) -> Dict[str, bytes]:
         if hashlib.sha256(raw).hexdigest() != entry["raw_sha256"]:
             raise AssertionError(f"raw_sha256 mismatch for {entry['name']}")
         payloads[entry["source_name"]] = raw
+    if len(payloads) != 26:
+        raise AssertionError(f"expected 26 manifest files, got {len(payloads)}")
     return payloads
 
 
@@ -157,33 +175,21 @@ def check_4x4_closed_shell(t: float = 1.0, tp: float = -0.25, Np: int = 6, expec
 
 
 def check_bcs_wick_fock(anom_sign: float = +1.0) -> Dict[str, float]:
-    # Deterministic fixed test matrices (Ns=4, Np=2)
     F = [
         [0.42, -0.31, 0.27, -0.18],
         [-0.31, 0.55, -0.14, 0.39],
         [0.27, -0.14, -0.22, 0.48],
         [-0.18, 0.39, 0.48, 0.13],
     ]
-    phi_u = [
-        [0.71, -0.23],
-        [-0.44, 0.68],
-        [0.35, 0.52],
-        [0.41, -0.46],
-    ]
-    phi_d = [
-        [0.58, 0.37],
-        [0.29, -0.74],
-        [-0.63, 0.19],
-        [0.41, 0.51],
-    ]
-    Ns = 4
-    Np = 2
+    phi_u = [[0.71, -0.23], [-0.44, 0.68], [0.35, 0.52], [0.41, -0.46]]
+    phi_d = [[0.58, 0.37], [0.29, -0.74], [-0.63, 0.19], [0.41, 0.51]]
+    Ns, Np = 4, 2
     states = list(itertools.combinations(range(Ns), Np))
 
-    def submat_det(M: List[List[float]], rows: Tuple[int, ...], cols: Tuple[int, ...]) -> float:
+    def submat_det(M, rows, cols):
         return det([[M[r][c] for c in cols] for r in rows])
 
-    def apply_ops(ops: List[Tuple[str, int, int]], su: Tuple[int, ...], sd: Tuple[int, ...]):
+    def apply_ops(ops, su, sd):
         lu, ld = list(su), list(sd)
         sgn = 1.0
         for kind, spin, site in reversed(ops):
@@ -192,40 +198,35 @@ def check_bcs_wick_fock(anom_sign: float = +1.0) -> Dict[str, float]:
                 if site not in occ:
                     return 0.0, (), ()
                 pos = occ.index(site)
-                n_left = pos if spin == 0 else len(lu) + pos
-                if n_left % 2 == 1:
+                if (pos if spin == 0 else len(lu) + pos) % 2 == 1:
                     sgn = -sgn
                 occ.pop(pos)
             else:
                 if site in occ:
                     return 0.0, (), ()
                 pos = sum(1 for x in occ if x < site)
-                n_left = pos if spin == 0 else len(lu) + pos
-                if n_left % 2 == 1:
+                if (pos if spin == 0 else len(lu) + pos) % 2 == 1:
                     sgn = -sgn
                 occ.insert(pos, site)
         return sgn, tuple(lu), tuple(ld)
 
-    ov = 0.0
-    for su in states:
-        au = submat_det(phi_u, su, (0, 1))
-        for sd in states:
-            ad = submat_det(phi_d, sd, (0, 1))
-            ov += submat_det(F, su, sd) * au * ad
+    ov = sum(
+        submat_det(F, su, sd) * submat_det(phi_u, su, (0, 1)) * submat_det(phi_d, sd, (0, 1))
+        for su in states
+        for sd in states
+    )
 
-    def exact_me(ops: List[Tuple[str, int, int]]) -> float:
+    def exact_me(ops):
         num = 0.0
         for su in states:
             au = submat_det(phi_u, su, (0, 1))
             for sd in states:
                 ad = submat_det(phi_d, sd, (0, 1))
                 sgn, su2, sd2 = apply_ops(ops, su, sd)
-                if sgn == 0.0:
-                    continue
-                num += sgn * submat_det(F, su2, sd2) * au * ad
+                if sgn != 0.0:
+                    num += sgn * submat_det(F, su2, sd2) * au * ad
         return num / ov
 
-    # Exact formulas matching solve.cpp lines 728-743 and 828-844
     F_pd = matmul(F, phi_d)
     M = matmul(transpose(phi_u), F_pd)
     Minv = inv(M)
@@ -244,23 +245,108 @@ def check_bcs_wick_fock(anom_sign: float = +1.0) -> Dict[str, float]:
             - exact_me([("c", 0, i), ("a", 0, i), ("c", 1, i), ("a", 1, i)]))
         for i in range(Ns)
     )
-    pair_err = 0.0
-    for i in range(Ns):
-        for j in range(Ns):
-            for k in range(Ns):
-                for l in range(Ns):
-                    ex = exact_me([("c", 0, i), ("c", 1, k), ("a", 1, l), ("a", 0, j)])
-                    val = Gup[j][i] * Gdn[l][k] + anom_sign * A_anom[i][k] * B_anom[j][l]
-                    pair_err = max(pair_err, abs(val - ex))
+    pair_err = max(
+        abs((Gup[j][i] * Gdn[l][k] + anom_sign * A_anom[i][k] * B_anom[j][l])
+            - exact_me([("c", 0, i), ("c", 1, k), ("a", 1, l), ("a", 0, j)]))
+        for i in range(Ns) for j in range(Ns) for k in range(Ns) for l in range(Ns)
+    )
     if max(gu_err, gd_err, docc_err, pair_err) > 1e-12:
         raise AssertionError(f"BCS Wick check failed: gu={gu_err:.2e} gd={gd_err:.2e} docc={docc_err:.2e} pair={pair_err:.2e}")
     return {"gu_err": gu_err, "gd_err": gd_err, "docc_err": docc_err, "pair_err": pair_err}
 
 
-def validate_results(results: List[dict]) -> dict:
+def check_bcs_bp_bogoliubov_qr(b_sign: float = -1.0) -> Dict[str, float]:
+    """Verify non-symmetric Bogoliubov-QR + block-W BP formulas against direct F_tilde = Bu^T F Bd."""
+    Ns, Np = 4, 2
+    F = [
+        [0.42, -0.31, 0.27, -0.18],
+        [-0.31, 0.55, -0.14, 0.39],
+        [0.27, -0.14, -0.22, 0.48],
+        [-0.18, 0.39, 0.48, 0.13],
+    ]
+    Bu = [
+        [1.12, -0.15, 0.08, 0.04],
+        [0.09, 0.91, -0.17, 0.11],
+        [-0.06, 0.14, 1.08, -0.12],
+        [0.05, -0.09, 0.13, 0.95],
+    ]
+    Bd = [
+        [0.88, 0.19, -0.05, 0.07],
+        [-0.11, 1.15, 0.09, -0.08],
+        [0.04, -0.16, 0.93, 0.14],
+        [-0.07, 0.06, -0.12, 1.09],
+    ]
+    phi_u = [[0.71, -0.23], [-0.44, 0.68], [0.35, 0.52], [0.41, -0.46]]
+    phi_d = [[0.58, 0.37], [0.29, -0.74], [-0.63, 0.19], [0.41, 0.51]]
+
+    # Exact non-symmetric F_tilde = Bu^T F Bd
+    Ft = matmul(matmul(transpose(Bu), F), Bd)
+    Fpd = matmul(Ft, phi_d)
+    M = matmul(transpose(phi_u), Fpd)
+    Minv = inv(M)
+    tmp2 = matmul(Fpd, Minv)
+    Gu_d = matmul(phi_u, transpose(tmp2))
+    puT_F = matmul(transpose(phi_u), Ft)
+    Gd_d = matmul(matmul(phi_d, Minv), puT_F)
+    pAB = matmul(tmp2, puT_F)
+    A_d = [[Ft[i][j] - pAB[i][j] for j in range(Ns)] for i in range(Ns)]
+    B_d = matmul(matmul(phi_u, transpose(Minv)), transpose(phi_d))
+
+    # Bogoliubov-QR: [U; V] = QR([I; F]), propagate U<-Bd^-1 U, V<-Bu^T V, QR again
+    UV0 = mgs_qr_q([[1.0 if i == j else 0.0 for j in range(Ns)] for i in range(Ns)] + F)
+    U0, V0 = UV0[:Ns], UV0[Ns:]
+    UV1 = mgs_qr_q(matmul(inv(Bd), U0) + matmul(transpose(Bu), V0))
+    U, V = UV1[:Ns], UV1[Ns:]
+    Ft_rec = matmul(V, inv(U))
+    f_err = max(abs(Ft_rec[i][j] - Ft[i][j]) for i in range(Ns) for j in range(Ns))
+
+    # Block W = [[U, phi_d], [phi_u^T V, 0]]
+    puTV = matmul(transpose(phi_u), V)
+    W = [U[i] + phi_d[i] for i in range(Ns)] + [puTV[i] + [0.0] * Np for i in range(Np)]
+    Wi = inv(W)
+    W11 = [Wi[i][:Ns] for i in range(Ns)]
+    W12 = [Wi[i][Ns:] for i in range(Ns)]
+    W21 = [Wi[Ns + i][:Ns] for i in range(Np)]
+    W22 = [Wi[Ns + i][Ns:] for i in range(Np)]
+    Gu_w = matmul(phi_u, transpose(matmul(V, W12)))
+    Gd_w = matmul(phi_d, W21)
+    A_w = matmul(V, W11)
+    B_raw = matmul(matmul(phi_u, transpose(W22)), transpose(phi_d))
+    B_w = [[b_sign * B_raw[i][j] for j in range(Ns)] for i in range(Ns)]
+
+    gu_err = max(abs(Gu_w[i][j] - Gu_d[i][j]) for i in range(Ns) for j in range(Ns))
+    gd_err = max(abs(Gd_w[i][j] - Gd_d[i][j]) for i in range(Ns) for j in range(Ns))
+    a_err = max(abs(A_w[i][j] - A_d[i][j]) for i in range(Ns) for j in range(Ns))
+    b_err = max(abs(B_w[i][j] - B_d[i][j]) for i in range(Ns) for j in range(Ns))
+    if max(f_err, gu_err, gd_err, a_err, b_err) > 1e-12:
+        raise AssertionError(f"BCS BP Bogoliubov-QR failed: f={f_err:.2e} gu={gu_err:.2e} gd={gd_err:.2e} a={a_err:.2e} b={b_err:.2e}")
+    return {"f_err": f_err, "gu_err": gu_err, "gd_err": gd_err, "a_err": a_err, "b_err": b_err}
+
+
+def check_source_audit(old_cpp: str, new_cpp: str) -> None:
+    if "if (ts.is_paired || w.bp_count < n_bp) return;" not in old_cpp:
+        raise AssertionError("expected archived BCS BP skip guard in solve.cpp.gz")
+    if "if (cfg.n_bp > 0 && w.bp_count == 0)" not in old_cpp:
+        raise AssertionError("expected archived stale bp_up_start line in solve.cpp.gz")
+    if "qr_orthonormalize(dim, Ns, sc.UV.data()" not in new_cpp:
+        raise AssertionError("expected Bogoliubov-QR stabilization in solve_bcs_bp.cpp.gz")
+    if "w.bp_count = 0; w.bp_head = 0;" not in new_cpp:
+        raise AssertionError("expected non-overlapping BP window reset in solve_bcs_bp.cpp.gz")
+
+
+def cs_bound(errs: List[float], Lx: int) -> Tuple[float, float]:
+    mr = Lx // 2
+    r_lo = min(mr, max(2, Lx // 4))
+    sl = errs[r_lo : mr + 1]
+    K = len(sl)
+    return sum(sl) / K, math.sqrt(sum(e * e for e in sl)) / K
+
+
+def validate_archived_results(results: List[dict]) -> dict:
     if len(results) != 16:
-        raise AssertionError(f"expected 16 production results, got {len(results)}")
+        raise AssertionError(f"expected 16 archived production results, got {len(results)}")
     by_key: Dict[Tuple[int, int, str, str], dict] = {}
+    cs_table = {}
     for idx, r in enumerate(results):
         fname = f"results_{idx}.json"
         if r.get("pc") != "PC-5486":
@@ -270,123 +356,124 @@ def validate_results(results: List[dict]) -> dict:
         if r.get("dtau") != 0.05 or r.get("n_walkers") != 512 or r.get("delta_d") != 0.15:
             raise AssertionError(f"{fname}: run parameter mismatch")
         Lx, Ly = r["Lx"], r["Ly"]
-        if r["Ns"] != Lx * Ly:
-            raise AssertionError(f"{fname}: Ns != Lx * Ly")
-        if abs(r["aspect_ratio"] - (Lx / Ly)) > 1e-12:
-            raise AssertionError(f"{fname}: aspect_ratio mismatch")
+        if r["Ns"] != Lx * Ly or abs(r["aspect_ratio"] - (Lx / Ly)) > 1e-12:
+            raise AssertionError(f"{fname}: geometry/aspect_ratio mismatch")
         expected_n = (r["Nup"] + r["Ndn"]) / r["Ns"]
-        if abs(r["doping_target"] - 0.125) > 1e-12 or abs(r["doping_actual"] - (1.0 - expected_n)) > 1e-12:
+        if abs(r["doping_target"] - 0.125) > 1e-12 or abs(r["doping_actual"] - (1.0 - expected_n)) > 1e-12 or abs(r["doping_actual"] - 0.125) > 1e-12:
             raise AssertionError(f"{fname}: doping mismatch")
-        if abs(r["doping_actual"] - 0.125) > 1e-12:
-            raise AssertionError(f"{fname}: doping_actual != 0.125")
-        if len(r["n_x"]) != Lx or len(r["m_stag_x"]) != Lx:
-            raise AssertionError(f"{fname}: n_x or m_stag_x length mismatch")
-        n_avg = sum(r["n_x"]) / Lx
-        if abs(n_avg - expected_n) > 1e-6:
-            raise AssertionError(f"{fname}: filling conservation error {n_avg} vs {expected_n}")
+        if len(r["n_x"]) != Lx or len(r["m_stag_x"]) != Lx or abs(sum(r["n_x"]) / Lx - expected_n) > 1e-6:
+            raise AssertionError(f"{fname}: filling conservation error")
         max_r = Lx // 2
         for k in ("D_mix", "D_mix_err", "D_bp", "D_bp_err"):
-            if len(r[k]) != max_r + 1:
-                raise AssertionError(f"{fname}: {k} length mismatch")
-            if any(not math.isfinite(v) for v in r[k]):
-                raise AssertionError(f"{fname}: non-finite value in {k}")
-        if not (-2.0 < r["energy_per_site"] < 0.0):
-            raise AssertionError(f"{fname}: implausible energy_per_site {r['energy_per_site']}")
-        if r["energy_err"] <= 0.0:
-            raise AssertionError(f"{fname}: non-positive energy_err")
-        if not (0.0 <= r["double_occupancy"] <= 0.5):
-            raise AssertionError(f"{fname}: implausible double_occupancy {r['double_occupancy']}")
-        if not (0.0 <= r["kill_fraction"] < 0.2):
-            raise AssertionError(f"{fname}: implausible kill_fraction {r['kill_fraction']}")
+            if len(r[k]) != max_r + 1 or any(not math.isfinite(v) for v in r[k]):
+                raise AssertionError(f"{fname}: invalid {k}")
+        if not (-2.0 < r["energy_per_site"] < 0.0) or r["energy_err"] <= 0.0:
+            raise AssertionError(f"{fname}: invalid energy")
+        if not (0.0 <= r["double_occupancy"] <= 0.5) or not (0.0 <= r["kill_fraction"] < 0.2):
+            raise AssertionError(f"{fname}: invalid docc or kill_fraction")
         r_lo = min(max_r, max(2, Lx // 4))
         dlm = sum(r["D_mix"][r_lo : max_r + 1]) / (max_r - r_lo + 1)
         dlb = sum(r["D_bp"][r_lo : max_r + 1]) / (max_r - r_lo + 1)
-        if abs(dlm - r["D_long_mix"]) > 1e-8:
-            raise AssertionError(f"{fname}: D_long_mix mismatch {dlm} vs {r['D_long_mix']}")
-        if abs(dlb - r["D_long_bp"]) > 1e-8:
-            raise AssertionError(f"{fname}: D_long_bp mismatch {dlb} vs {r['D_long_bp']}")
+        if abs(dlm - r["D_long_mix"]) > 1e-8 or abs(dlb - r["D_long_bp"]) > 1e-8:
+            raise AssertionError(f"{fname}: D_long mismatch")
         if r["trial"] == "bcs":
             if not r["is_paired_trial"] or r["n_bp"] != 0 or r["D_long_bp"] != 0:
                 raise AssertionError(f"{fname}: BCS BP flags/values invalid")
             if any(v != 0 for v in r["D_bp"]) or any(v != 0 for v in r["D_bp_err"]):
-                raise AssertionError(f"{fname}: nonzero D_bp on BCS run")
+                raise AssertionError(f"{fname}: nonzero D_bp on archived BCS run")
         elif r["trial"] == "uhf":
             if r["is_paired_trial"] or r["n_bp"] != 40:
                 raise AssertionError(f"{fname}: UHF BP flags invalid")
         else:
-            raise AssertionError(f"{fname}: unexpected trial {r['trial']}")
+            raise AssertionError(f"{fname}: unexpected trial")
+        csm, indm = cs_bound(r["D_mix_err"], Lx)
+        csb, _ = cs_bound(r["D_bp_err"], Lx)
+        if csm <= 0.0:
+            raise AssertionError(f"{fname}: non-positive D_mix CS bound")
         key = (Lx, Ly, r["bc"], r["trial"])
         if key in by_key:
             raise AssertionError(f"duplicate run key {key}")
         by_key[key] = r
+        cs_table[key] = (csm, indm, csb)
 
-    # Exact matched 16x8 boundary-condition comparison
-    u_tor = by_key[(16, 8, "torus", "uhf")]
-    u_cyl = by_key[(16, 8, "cylinder", "uhf")]
-    b_tor = by_key[(16, 8, "torus", "bcs")]
-    b_cyl = by_key[(16, 8, "cylinder", "bcs")]
-
-    # Trial-state dominance checks across all 8 geometries
     geoms = sorted({(Lx, Ly, bc) for (Lx, Ly, bc, _) in by_key})
     if len(geoms) != 8:
-        raise AssertionError(f"expected 8 distinct geometries, got {len(geoms)}")
+        raise AssertionError("expected 8 distinct geometries")
     max_uhf_docc = max(by_key[(Lx, Ly, bc, "uhf")]["double_occupancy"] for (Lx, Ly, bc) in geoms)
     min_bcs_docc = min(by_key[(Lx, Ly, bc, "bcs")]["double_occupancy"] for (Lx, Ly, bc) in geoms)
     max_uhf_dlong = max(abs(by_key[(Lx, Ly, bc, "uhf")]["D_long_mix"]) for (Lx, Ly, bc) in geoms)
     min_bcs_dlong = min(by_key[(Lx, Ly, bc, "bcs")]["D_long_mix"] for (Lx, Ly, bc) in geoms)
     max_uhf_kill = max(by_key[(Lx, Ly, bc, "uhf")]["kill_fraction"] for (Lx, Ly, bc) in geoms)
     min_bcs_kill = min(by_key[(Lx, Ly, bc, "bcs")]["kill_fraction"] for (Lx, Ly, bc) in geoms)
-    if not (min_bcs_docc > 2.0 * max_uhf_docc):
-        raise AssertionError("expected BCS double_occupancy > 2x UHF across all geometries")
-    if not (min_bcs_dlong > 10.0 * max_uhf_dlong):
-        raise AssertionError("expected BCS D_long_mix > 10x max|UHF D_long_mix|")
-    if not (min_bcs_kill > max_uhf_kill):
-        raise AssertionError("expected BCS kill_fraction > UHF kill_fraction across all geometries")
+    if not (min_bcs_docc > 2.0 * max_uhf_docc and min_bcs_dlong > 10.0 * max_uhf_dlong and min_bcs_kill > max_uhf_kill):
+        raise AssertionError("trial-state dominance check failed")
+    # Confirm stale-start artifact in archived results_6 (16x4 cyl UHF D_bp[0] = 3.2445)
+    if not (results[6]["D_bp"][0] > 2.5 and results[6]["D_bp_err"][0] > 1.0):
+        raise AssertionError("expected stale-start D_bp[0] anomaly in archived results_6")
 
-    min_de_trial = min(by_key[(Lx, Ly, bc, "bcs")]["energy_per_site"] - by_key[(Lx, Ly, bc, "uhf")]["energy_per_site"] for (Lx, Ly, bc) in geoms)
-    max_de_trial = max(by_key[(Lx, Ly, bc, "bcs")]["energy_per_site"] - by_key[(Lx, Ly, bc, "uhf")]["energy_per_site"] for (Lx, Ly, bc) in geoms)
-
-    return {
-        "n_geoms": len(geoms),
-        "u16x8_dE": u_cyl["energy_per_site"] - u_tor["energy_per_site"],
-        "u16x8_dE_err": math.hypot(u_cyl["energy_err"], u_tor["energy_err"]),
-        "u16x8_tor_dlong": u_tor["D_long_mix"],
-        "u16x8_cyl_dlong": u_cyl["D_long_mix"],
-        "b16x8_dE": b_cyl["energy_per_site"] - b_tor["energy_per_site"],
-        "b16x8_dE_err": math.hypot(b_cyl["energy_err"], b_tor["energy_err"]),
-        "b16x8_tor_dlong": b_tor["D_long_mix"],
-        "b16x8_cyl_dlong": b_cyl["D_long_mix"],
-        "uhf_docc_range": (min(by_key[(Lx, Ly, bc, "uhf")]["double_occupancy"] for (Lx, Ly, bc) in geoms), max_uhf_docc),
-        "bcs_docc_range": (min_bcs_docc, max(by_key[(Lx, Ly, bc, "bcs")]["double_occupancy"] for (Lx, Ly, bc) in geoms)),
-        "uhf_kill_range": (min(by_key[(Lx, Ly, bc, "uhf")]["kill_fraction"] for (Lx, Ly, bc) in geoms), max_uhf_kill),
-        "bcs_kill_range": (min_bcs_kill, max(by_key[(Lx, Ly, bc, "bcs")]["kill_fraction"] for (Lx, Ly, bc) in geoms)),
-        "trial_dE_range": (min_de_trial, max_de_trial),
-        "ar1_uhf": [by_key[(L, L, "torus", "uhf")]["D_long_mix"] for L in (8, 12, 16)],
-        "ar1_bcs": [by_key[(L, L, "torus", "bcs")]["D_long_mix"] for L in (8, 12, 16)],
-        "ar4_uhf": [by_key[(4 * W, W, "cylinder", "uhf")]["D_long_mix"] for W in (4, 6, 8)],
-        "ar4_bcs": [by_key[(4 * W, W, "cylinder", "bcs")]["D_long_mix"] for W in (4, 6, 8)],
-    }
+    return {"by_key": by_key, "cs_table": cs_table, "geoms": geoms}
 
 
-def run_tamper_tests(base_results: List[dict]) -> Tuple[int, int]:
+def validate_bp40_quartet(bp_runs: Dict[str, dict]) -> dict:
+    expected_keys = ("tor_bcs", "cyl_bcs", "tor_uhf", "cyl_uhf")
+    for k in expected_keys:
+        if k not in bp_runs:
+            raise AssertionError(f"missing rev-2 BP run {k}")
+    docc_bps = []
+    for k in expected_keys:
+        r = bp_runs[k]
+        bc_exp = "torus" if k.startswith("tor") else "cylinder"
+        tr_exp = "bcs" if k.endswith("bcs") else "uhf"
+        if r["Lx"] != 16 or r["Ly"] != 8 or r["bc"] != bc_exp or r["trial"] != tr_exp:
+            raise AssertionError(f"{k}: metadata mismatch")
+        if r["U"] != 8 or r["t"] != 1 or r["tp"] != -0.25 or r["dtau"] != 0.05 or r["n_walkers"] != 512 or r["n_bp"] != 40:
+            raise AssertionError(f"{k}: parameter mismatch")
+        if abs(sum(r["n_x"]) / 16 - 0.875) > 1e-6:
+            raise AssertionError(f"{k}: filling mismatch")
+        if r["bp_skipped"] != 0 or not (0.0 <= r["bp_tr_err_max"] < 1e-6):
+            raise AssertionError(f"{k}: BP stability guard failed (skip={r['bp_skipped']}, tr_err={r['bp_tr_err_max']})")
+        dlm = sum(r["D_mix"][4:9]) / 5.0
+        dlb = sum(r["D_bp"][4:9]) / 5.0
+        if abs(dlm - r["D_long_mix"]) > 1e-8 or abs(dlb - r["D_long_bp"]) > 1e-8:
+            raise AssertionError(f"{k}: D_long mismatch")
+        csm, _ = cs_bound(r["D_mix_err"], 16)
+        csb, _ = cs_bound(r["D_bp_err"], 16)
+        if not (0.0 < r["D_long_mix_err"] <= csm * (1.0 + 1e-9)):
+            raise AssertionError(f"{k}: D_long_mix_err violates 0 < err <= CS ({r['D_long_mix_err']} vs {csm})")
+        if not (0.0 < r["D_long_bp_err"] <= csb * (1.0 + 1e-9)):
+            raise AssertionError(f"{k}: D_long_bp_err violates 0 < err <= CS ({r['D_long_bp_err']} vs {csb})")
+        docc_bps.append(r["double_occupancy_bp"])
+
+    # Verify >100x collapse of BCS D_long_bp and convergence of docc_bp across all 4 runs
+    for k in ("tor_bcs", "cyl_bcs"):
+        r = bp_runs[k]
+        if r["D_long_mix"] < 0.14:
+            raise AssertionError(f"{k}: unexpected D_long_mix")
+        if abs(r["D_long_bp"]) > 0.002 or r["D_long_mix"] / max(abs(r["D_long_bp"]), 1e-12) < 100.0:
+            raise AssertionError(f"{k}: expected >100x collapse in D_long_bp (got {r['D_long_bp']})")
+        if abs(r["D_long_bp"]) > 2.0 * r["D_long_bp_err"]:
+            raise AssertionError(f"{k}: D_long_bp not consistent with zero within 2 sigma")
+    if max(docc_bps) - min(docc_bps) > 0.002:
+        raise AssertionError(f"docc_bp failed to converge across 4 matched runs: {docc_bps}")
+
+    bc_diff_bp = bp_runs["cyl_bcs"]["D_long_bp"] - bp_runs["tor_bcs"]["D_long_bp"]
+    bc_diff_bp_err = math.hypot(bp_runs["cyl_bcs"]["D_long_bp_err"], bp_runs["tor_bcs"]["D_long_bp_err"])
+    if abs(bc_diff_bp) > 2.0 * bc_diff_bp_err:
+        raise AssertionError(f"unexpected nonzero BCS BC shift in D_long_bp: {bc_diff_bp} +/- {bc_diff_bp_err}")
+    return {"docc_bp_range": (min(docc_bps), max(docc_bps)), "bcs_bc_diff_bp": bc_diff_bp, "bcs_bc_diff_bp_err": bc_diff_bp_err}
+
+
+def run_tamper_tests(base_results: List[dict], bp_runs: Dict[str, dict]) -> Tuple[int, int]:
     def expect_fail(name: str, fn) -> bool:
         try:
             fn()
-        except AssertionError:
-            return True
         except Exception:
             return True
         raise AssertionError(f"tamper test FAILED to reject: {name}")
 
     tests: List[Tuple[str, Any]] = []
+    tests.append(("missing_manifest", lambda: check_manifest(tempfile.mkdtemp())))
 
-    # 1. Missing manifest file
-    def t1():
-        with tempfile.TemporaryDirectory() as td:
-            check_manifest(td)
-    tests.append(("missing_manifest", t1))
-
-    # 2. Corrupted gzip byte in manifest copy
     def t2():
         with tempfile.TemporaryDirectory() as td:
             mp = json.load(open(os.path.join(DATA_DIR, "manifest.json")))
@@ -400,68 +487,57 @@ def run_tamper_tests(base_results: List[dict]) -> Tuple[int, int]:
             check_manifest(td)
     tests.append(("corrupted_gz_byte", t2))
 
-    # 3. Corrupted energy_per_site (positive / unphysical)
     def t3():
-        r = copy.deepcopy(base_results)
-        r[0]["energy_per_site"] = +0.5
-        validate_results(r)
+        r = copy.deepcopy(base_results); r[0]["energy_per_site"] = +0.5; validate_archived_results(r)
     tests.append(("corrupted_energy", t3))
 
-    # 4. Corrupted filling n_x
     def t4():
-        r = copy.deepcopy(base_results)
-        r[2]["n_x"][0] += 0.05
-        validate_results(r)
+        r = copy.deepcopy(base_results); r[2]["n_x"][0] += 0.05; validate_archived_results(r)
     tests.append(("corrupted_filling", t4))
 
-    # 5. Corrupted D_long_mix
     def t5():
-        r = copy.deepcopy(base_results)
-        r[4]["D_long_mix"] += 1e-4
-        validate_results(r)
+        r = copy.deepcopy(base_results); r[4]["D_long_mix"] += 1e-4; validate_archived_results(r)
     tests.append(("corrupted_D_long_mix", t5))
 
-    # 6. Nonzero D_bp on BCS run
     def t6():
-        r = copy.deepcopy(base_results)
-        r[1]["D_bp"][0] = 0.01
-        validate_results(r)
-    tests.append(("nonzero_bcs_D_bp", t6))
+        r = copy.deepcopy(base_results); r[1]["D_bp"][0] = 0.01; validate_archived_results(r)
+    tests.append(("nonzero_archived_bcs_D_bp", t6))
 
-    # 7. Wrong HS constant gamma
     tests.append(("wrong_hs_gamma", lambda: check_hs_identity(gamma_override=0.5)))
-
-    # 8. Wrong BCS anomalous Wick sign (-A*B instead of +A*B)
     tests.append(("wrong_bcs_anom_sign", lambda: check_bcs_wick_fock(anom_sign=-1.0)))
-
-    # 9. Wrong 4x4 closed-shell energy expectation
     tests.append(("wrong_4x4_closed_shell", lambda: check_4x4_closed_shell(expected=-1.25)))
 
-    # 10. Mismatched aspect_ratio
     def t10():
-        r = copy.deepcopy(base_results)
-        r[6]["aspect_ratio"] = 2.0
-        validate_results(r)
+        r = copy.deepcopy(base_results); r[6]["aspect_ratio"] = 2.0; validate_archived_results(r)
     tests.append(("mismatched_aspect_ratio", t10))
 
-    # 11. Tampered Hamiltonian parameter U
     def t11():
-        r = copy.deepcopy(base_results)
-        r[10]["U"] = 6
-        validate_results(r)
+        r = copy.deepcopy(base_results); r[10]["U"] = 6; validate_archived_results(r)
     tests.append(("tampered_U_param", t11))
 
-    # 12. Invalid doping_actual
     def t12():
-        r = copy.deepcopy(base_results)
-        r[14]["doping_actual"] = 0.1
-        validate_results(r)
+        r = copy.deepcopy(base_results); r[14]["doping_actual"] = 0.1; validate_archived_results(r)
     tests.append(("invalid_doping_actual", t12))
 
-    rejected = 0
-    for name, fn in tests:
-        if expect_fail(name, fn):
-            rejected += 1
+    # 13. Wrong B_anom sign in Bogoliubov-QR W-block back-propagation
+    tests.append(("wrong_bp_W_B_sign", lambda: check_bcs_bp_bogoliubov_qr(b_sign=+1.0)))
+
+    # 14. Exact D_long_bp_err exceeding Cauchy-Schwarz upper bound
+    def t14():
+        b = copy.deepcopy(bp_runs); b["tor_bcs"]["D_long_bp_err"] = 0.01; validate_bp40_quartet(b)
+    tests.append(("d_long_bp_err_exceeds_cs", t14))
+
+    # 15. Nonzero skipped BP walkers
+    def t15():
+        b = copy.deepcopy(bp_runs); b["cyl_bcs"]["bp_skipped"] = 1; validate_bp40_quartet(b)
+    tests.append(("nonzero_bp_skipped", t15))
+
+    # 16. False persistence of BCS D_long_bp
+    def t16():
+        b = copy.deepcopy(bp_runs); b["tor_bcs"]["D_long_bp"] = 0.15; b["tor_bcs"]["D_bp"][4] += 0.15 * 5; validate_bp40_quartet(b)
+    tests.append(("false_bcs_bp_persistence", t16))
+
+    rejected = sum(1 for name, fn in tests if expect_fail(name, fn))
     return rejected, len(tests)
 
 
@@ -470,37 +546,51 @@ def main() -> int:
     hs_err = check_hs_identity()
     e4x4 = check_4x4_closed_shell()
     wick = check_bcs_wick_fock()
+    bp_qr = check_bcs_bp_bogoliubov_qr()
+    check_source_audit(payloads["solve.cpp"].decode("utf-8"), payloads["solve_bcs_bp.cpp"].decode("utf-8"))
 
     results = [json.loads(payloads[f"results_{i}.json"].decode("utf-8")) for i in range(16)]
-    summary = validate_results(results)
+    arch = validate_archived_results(results)
+    bp_runs = {
+        "tor_bcs": json.loads(payloads["res_16x8_tor_bcs_bp40.json"].decode("utf-8")),
+        "cyl_bcs": json.loads(payloads["res_16x8_cyl_bcs_bp40.json"].decode("utf-8")),
+        "tor_uhf": json.loads(payloads["res_16x8_tor_uhf_bp40.json"].decode("utf-8")),
+        "cyl_uhf": json.loads(payloads["res_16x8_cyl_uhf_bp40.json"].decode("utf-8")),
+    }
+    bp_sum = validate_bp40_quartet(bp_runs)
 
-    # Sanity-check smoke test payloads exist and parse cleanly
     for sname in ("smoke_rhf.json", "smoke_uhf.json", "smoke_bcs.json"):
         sj = json.loads(payloads[sname].decode("utf-8"))
         if sj.get("pc") != "PC-5486" or sj.get("Lx") != 4 or sj.get("Ly") != 4:
             raise AssertionError(f"smoke test metadata mismatch in {sname}")
 
-    rejected, total = run_tamper_tests(results)
+    rejected, total = run_tamper_tests(results, bp_runs)
 
-    print("PC-005486 VERIFICATION REPORT")
-    print("=" * 64)
-    print(f"manifest_files_verified: {len(payloads)}/21 (all SHA-256 and byte sizes match)")
-    print(f"hs_identity_max_err:     {hs_err:.3e} (U=8.0, dtau=0.05)")
-    print(f"4x4_closed_shell_E/Ns:   {e4x4:.6f} (t=1, t'=-0.25, Nup=Ndn=6, exact=-1.5)")
-    print(f"bcs_wick_fock_max_err:   gu={wick['gu_err']:.2e} gd={wick['gd_err']:.2e} docc={wick['docc_err']:.2e} pair={wick['pair_err']:.2e}")
-    print(f"production_runs_audited: 16/16 across {summary['n_geoms']} geometries (0 errors)")
-    print(f"matched_16x8_uhf:        dE/N={summary['u16x8_dE']:+.6f}+/-{summary['u16x8_dE_err']:.2e} (cyl-tor), D_long_mix tor={summary['u16x8_tor_dlong']:+.3e} cyl={summary['u16x8_cyl_dlong']:+.3e}")
-    print(f"matched_16x8_bcs:        dE/N={summary['b16x8_dE']:+.6f}+/-{summary['b16x8_dE_err']:.2e} (cyl-tor), D_long_mix tor={summary['b16x8_tor_dlong']:+.6f} cyl={summary['b16x8_cyl_dlong']:+.6f}")
-    print(f"uhf_docc_range:          [{summary['uhf_docc_range'][0]:.4f}, {summary['uhf_docc_range'][1]:.4f}]")
-    print(f"bcs_docc_range:          [{summary['bcs_docc_range'][0]:.4f}, {summary['bcs_docc_range'][1]:.4f}]")
-    print(f"uhf_kill_range:          [{100*summary['uhf_kill_range'][0]:.3f}%, {100*summary['uhf_kill_range'][1]:.3f}%]")
-    print(f"bcs_kill_range:          [{100*summary['bcs_kill_range'][0]:.3f}%, {100*summary['bcs_kill_range'][1]:.3f}%]")
-    print(f"trial_dE_range_bcs-uhf:  [{summary['trial_dE_range'][0]:+.6f}, {summary['trial_dE_range'][1]:+.6f}]")
-    print(f"ar1_torus_uhf_D_long:    " + ", ".join(f"{v:+.3e}" for v in summary["ar1_uhf"]))
-    print(f"ar1_torus_bcs_D_long:    " + ", ".join(f"{v:+.6f}" for v in summary["ar1_bcs"]))
-    print(f"ar4_cyl_uhf_D_long:      " + ", ".join(f"{v:+.3e}" for v in summary["ar4_uhf"]))
-    print(f"ar4_cyl_bcs_D_long:      " + ", ".join(f"{v:+.6f}" for v in summary["ar4_bcs"]))
-    print(f"tamper_tests_rejected:   {rejected}/{total}")
+    print("PC-005486 VERIFICATION REPORT (rev 2)")
+    print("=" * 68)
+    print(f"manifest_files_verified:   {len(payloads)}/26 (21 archived + 5 rev-2 BP)")
+    print(f"hs_identity_max_err:       {hs_err:.3e} (U=8.0, dtau=0.05)")
+    print(f"4x4_closed_shell_E/Ns:     {e4x4:.6f} (t=1, t'=-0.25, Nup=Ndn=6, exact=-1.5)")
+    print(f"bcs_wick_fock_max_err:     gu={wick['gu_err']:.2e} gd={wick['gd_err']:.2e} docc={wick['docc_err']:.2e} pair={wick['pair_err']:.2e}")
+    print(f"bcs_bp_bogoliubov_qr_err:  F={bp_qr['f_err']:.2e} gu={bp_qr['gu_err']:.2e} gd={bp_qr['gd_err']:.2e} A={bp_qr['a_err']:.2e} B={bp_qr['b_err']:.2e}")
+    print(f"archived_runs_audited:     16/16 across {len(arch['geoms'])} geometries (all CS bounds computed)")
+    print("archived_D_long_mix_cs_bounds:")
+    for Lx, Ly, bc in arch["geoms"]:
+        for tr in ("uhf", "bcs"):
+            r = arch["by_key"][(Lx, Ly, bc, tr)]
+            csm, indm, csb = arch["cs_table"][(Lx, Ly, bc, tr)]
+            print(f"  {Lx:2d}x{Ly} {bc[:3]} {tr}: D_long_mix={r['D_long_mix']:+.6f} (CS<={csm:.2e}, indep={indm:.2e}) D_long_bp={r['D_long_bp']:+.3e} (CS<={csb:.2e})")
+    print("matched_16x8_bp40_quartet (exact block-level errors, bp_skip=0):")
+    for k in ("tor_bcs", "cyl_bcs", "tor_uhf", "cyl_uhf"):
+        r = bp_runs[k]
+        print(f"  {k}: E_bp/N={r['energy_bp_per_site']:+.6f}+/-{r['energy_bp_err']:.2e} "
+              f"docc_mix={r['double_occupancy']:.5f} docc_bp={r['double_occupancy_bp']:.5f}+/-{r['double_occupancy_bp_err']:.2e} "
+              f"D_long_mix={r['D_long_mix']:+.6f}+/-{r['D_long_mix_err']:.2e} "
+              f"D_long_bp={r['D_long_bp']:+.6f}+/-{r['D_long_bp_err']:.2e} "
+              f"tr_err={r['bp_tr_err_max']:.2e} wmeas={int(r['n_bp_walker_meas'])}")
+    print(f"docc_bp_quartet_range:     [{bp_sum['docc_bp_range'][0]:.5f}, {bp_sum['docc_bp_range'][1]:.5f}]")
+    print(f"bcs_16x8_bc_shift_bp:      {bp_sum['bcs_bc_diff_bp']:+.6f}+/-{bp_sum['bcs_bc_diff_bp_err']:.2e} (cyl - tor)")
+    print(f"tamper_tests_rejected:     {rejected}/{total}")
     print("STATUS: PASS")
     return 0
 
