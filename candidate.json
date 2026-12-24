@@ -1,0 +1,69 @@
+{
+  "schema": "pc-candidate-v1",
+  "problem_id": "PC-005486",
+  "title": "Matched cylinder and torus comparison of d-wave pairing in the hole-doped square-lattice Hubbard model",
+  "status": "partially_resolved",
+  "contribution_type": "matched_cp_afqmc_bc_trial_audit_and_exact_kernel_verification",
+  "arithmetic": "pure_python_stdlib_zero_external_dependencies",
+  "model": {
+    "U_over_t": 8.0,
+    "tp_over_t": -0.25,
+    "doping": 0.125,
+    "dtau": 0.05,
+    "n_walkers": 512,
+    "delta_d_bcs": 0.15,
+    "bcs_onsite_reg": 0.0015
+  },
+  "exact_checks": {
+    "hs_identity_max_err": 0.0,
+    "noninteracting_4x4_closed_shell_Nup": 6,
+    "noninteracting_4x4_closed_shell_E_per_site": -1.5,
+    "bcs_wick_fock_max_err": {
+      "Gup": 1.67e-16,
+      "Gdn": 3.33e-16,
+      "docc": 1.11e-16,
+      "pair_4pt": 2.22e-16
+    }
+  },
+  "matched_16x8_comparison": {
+    "uhf_dE_cyl_minus_tor": 0.018939,
+    "uhf_dE_err": 5.99e-05,
+    "uhf_D_long_mix_torus": 6.512e-06,
+    "uhf_D_long_mix_cylinder": 8.081e-06,
+    "bcs_dE_cyl_minus_tor": 0.01506,
+    "bcs_dE_err": 2.59e-05,
+    "bcs_D_long_mix_torus": 0.155312,
+    "bcs_D_long_mix_cylinder": 0.146631
+  },
+  "results_audit": {
+    "manifest_files_verified": 21,
+    "production_runs_audited": 16,
+    "geometries": 8,
+    "uhf_docc_range": [0.0439, 0.0456],
+    "bcs_docc_range": [0.0965, 0.1007],
+    "uhf_kill_pct_range": [0.175, 0.57],
+    "bcs_kill_pct_range": [0.837, 7.26],
+    "trial_dE_bcs_minus_uhf_range": [-0.036459, -0.019163],
+    "ar1_torus_uhf_D_long_mix": [0.005764, -0.0008325, -2.212e-05],
+    "ar1_torus_bcs_D_long_mix": [0.165942, 0.156591, 0.153972],
+    "ar4_cylinder_uhf_D_long_mix": [-5.553e-05, 1.587e-05, -4.638e-07],
+    "ar4_cylinder_bcs_D_long_mix": [0.088847, 0.130779, 0.148136],
+    "bcs_bp_disabled": true,
+    "thermodynamic_limit_sc_claimed": false
+  },
+  "verification": {
+    "command": "PYTHONDONTWRITEBYTECODE=1 bash verify.sh",
+    "check_output_sha256": "a4235f21b6081aff29106ebece9cc1ab954abcf33a0ba69c3928afcd273bd39c",
+    "byte_identical_two_runs": true,
+    "tamper_tests_rejected": 12,
+    "tamper_tests_total": 12
+  },
+  "literature_references": [
+    "https://doi.org/10.1103/PhysRevB.55.7464",
+    "https://arxiv.org/abs/2511.07566",
+    "https://arxiv.org/abs/2511.18644",
+    "https://arxiv.org/abs/2606.07634",
+    "https://arxiv.org/abs/2610.30321",
+    "https://arxiv.org/abs/2611.16430"
+  ]
+}

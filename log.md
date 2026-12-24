@@ -1,0 +1,8 @@
+# Verification Log — PC-005486
+
+- Deterministically compressed 21 source artifacts (`problem.json`, `solve.cpp`, `smoke_rhf.json`, `smoke_uhf.json`, `smoke_bcs.json`, `results_0.json`–`results_15.json`) into `data/` using `gzip -9 -n` (`mtime=0`) and recorded SHA-256 digests and byte sizes in `data/manifest.json`.
+- Excluded internal batch-scheduler scripts, stdout/stderr logs, and compiled binaries.
+- Independently verified the spin-channel Hirsch Hubbard–Stratonovich identity at $U=8.0, \Delta\tau=0.05$ (`max_err = 0.000e+00`), the noninteracting $4\times 4$ torus closed-shell energy check ($E/N_s = -1.500000$ at $N_\uparrow = N_\downarrow = 6$), and the projected BCS geminal mixed Green's functions and anomalous Wick contractions (`+A*B` sign) against exact $N_s=4, N_\uparrow=N_\downarrow=2$ Fock-space enumeration ($\le 3.33\times 10^{-16}$).
+- Audited all 16 production CP-AFQMC runs across 8 geometries (filling conservation, aspect ratio, Hamiltonian/run parameters, exact recomputation of `D_long_mix` and `D_long_bp`, disabled BCS back-propagation check, matched `16×8` BC comparison, trial-state bias dominance, fixed-AR scaling sequences, double-occupancy and kill-fraction diagnostics).
+- Verified 6 literature references externally (Zhang–Carlson–Gubernatis PRB 55, 7464; arXiv:2511.07566; arXiv:2511.18644; arXiv:2606.07634; arXiv:2610.30321; arXiv:2611.16430).
+- Ran `PYTHONDONTWRITEBYTECODE=1 bash verify.sh` twice consecutively with byte-identical output (SHA-256 `a4235f21b6081aff29106ebece9cc1ab954abcf33a0ba69c3928afcd273bd39c`) and **12/12** fail-closed tamper tests rejected.

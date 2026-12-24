@@ -1,0 +1,20 @@
+PC-005486 VERIFICATION REPORT
+================================================================
+manifest_files_verified: 21/21 (all SHA-256 and byte sizes match)
+hs_identity_max_err:     0.000e+00 (U=8.0, dtau=0.05)
+4x4_closed_shell_E/Ns:   -1.500000 (t=1, t'=-0.25, Nup=Ndn=6, exact=-1.5)
+bcs_wick_fock_max_err:   gu=1.67e-16 gd=3.33e-16 docc=1.11e-16 pair=2.22e-16
+production_runs_audited: 16/16 across 8 geometries (0 errors)
+matched_16x8_uhf:        dE/N=+0.018939+/-5.99e-05 (cyl-tor), D_long_mix tor=+6.512e-06 cyl=+8.081e-06
+matched_16x8_bcs:        dE/N=+0.015060+/-2.59e-05 (cyl-tor), D_long_mix tor=+0.155312 cyl=+0.146631
+uhf_docc_range:          [0.0439, 0.0456]
+bcs_docc_range:          [0.0965, 0.1007]
+uhf_kill_range:          [0.175%, 0.570%]
+bcs_kill_range:          [0.837%, 7.260%]
+trial_dE_range_bcs-uhf:  [-0.036459, -0.019163]
+ar1_torus_uhf_D_long:    +5.764e-03, -8.325e-04, -2.212e-05
+ar1_torus_bcs_D_long:    +0.165942, +0.156591, +0.153972
+ar4_cyl_uhf_D_long:      -5.553e-05, +1.587e-05, -4.638e-07
+ar4_cyl_bcs_D_long:      +0.088847, +0.130779, +0.148136
+tamper_tests_rejected:   12/12
+STATUS: PASS
